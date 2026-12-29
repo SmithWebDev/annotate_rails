@@ -32,6 +32,14 @@ module AnnotateRails
       end
 
       def after_invoke(generator)
+        handled = %w[
+          ActiveRecord::Generators::ModelGenerator
+          Rails::Generators::ControllerGenerator
+          Rails::Generators::ResourceRouteGenerator
+          Rails::Generators::ScaffoldControllerGenerator
+        ]
+        return unless handled.include?(generator.class.name)
+
         class_path = generator.send(:class_path)
         file_name = generator.send(:file_name)
 

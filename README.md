@@ -2,30 +2,22 @@
 
 Annotate and organize Rails models, routes, controllers, and callbacks.
 
+`annotate_rails` combines four annotation surfaces and one structural organizer behind
+a single install. It depends on [`annotaterb`](https://github.com/drwl/annotaterb) for
+model, route, fixture, test, factory, and serializer annotations, so there is only one
+`AnnotateRb` copy in the bundle and no namespace conflict.
+
 ## Modules
 
 | Module | What it writes | Default |
 | --- | --- | --- |
-| `models` | Model schema annotations via `annotaterb` | on |
+| `models` | Schema annotations on models, plus fixtures/tests/factories/serializers per `.annotaterb.yml` | on |
 | `routes` | Full route map in `config/routes.rb` | on |
 | `controllers` | Route comments above controller actions | on, `inline` |
-| `callbacks` | Callback summary block at the top of each model | on |
-| `organize` | Model body organized under the 14 model_probe sections | on |
+| `callbacks` | Effective callback summary block above each model | on |
+| `organize` | Model body grouped under the 14 model_probe sections | on |
 
-Each module can be disabled or run independently.
-
-## Installation
-
-```bash
-bundle add annotate_rails
-rails g annotate_rails:install
-```
-
-The installer writes `.annotate_rails.yml`, the migration hook, the generator hook,
-and the `annotaterb` config if it is missing. It also adds `.annotate_rails/` to
-`.gitignore` for backups.
-
-## Usage
+Each module can be disabled or run alone:
 
 ```bash
 rails annotate_rails:all
@@ -36,11 +28,228 @@ rails annotate_rails:callbacks
 rails annotate_rails:organize
 ```
 
-Dry run and check:
+## Installation
+
+```ruby
+# Gemfile
+group :development do
+  gem "annotate_rails"
+end
+```
 
 ```bash
+bundle install
+rails g annotate_rails:install
+```
+
+The installer writes:
+
+- `.annotate_rails.yml`
+- `lib/tasks/annotate_rails.rake` (the `db:migrate` hook)
+- `config/initializers/annotate_rails.rb` (the `rails g model/controller/scaffold` hooks)
+- `.annotaterb.yml` if it is missing
+- `.annotate_rails/` in `.gitignore` for backups
+
+Options:
+
+```bash
+rails g annotate_rails:install --only=models,controllers
+rails g annotate_rails:install --skip-callbacks --skip-organize
+rails g annotate_rails:install --controller-annotations=summary
+rails g annotate_rails:install --skip-initial-run
+```
+
+If `lib/tasks/annotate_rb.rake` already exists, remove it. `annotate_rails` runs
+`annotaterb` itself, and keeping both hooks double-runs the annotation pass.
+
+## Controller annotations
+
+Three modes, set in `.annotate_rails.yml`:
+
+```yaml
+controller_annotations: inline   # inline | summary | both
+```
+
+- `inline` (default): one route comment above each public action.
+- `summary`: one class-level block above the controller, with filters and a route table.
+- `both`: both.
+
+Inline output:
+
+```ruby
+class NotesController < ApplicationController
+  # GET /notes (notes_path)
+  def index
+  end
+
+  # PATCH /notes/:id (note_path)
+  # PUT /notes/:id (note_path)
+  def update
+  end
+end
+```
+
+Summary output:
+
+```ruby
+# == Controller Information
+#
+# Controller: NotesController
+# Parent:     ApplicationController
+#
+# Filters:
+#   before_action :set_note, only: %i[show edit update destroy]
+#
+# Routes:
+#   Action   Verb    URI Pattern        Helper
+#   index    GET     /notes             notes_path
+#   show     GET     /notes/:id         note_path
+#   update   PATCH   /notes/:id         note_path
+#   update   PUT     /notes/:id         note_path
+#
+```
+
+The generator also removes Rails scaffold-style route comments (`# GET /notes or
+/notes.json`) when it writes its own, so the two do not stack.
+
+## Model organization
+
+The organizer groups top-level class statements into this order:
+
+| Order | Section |
+| --- | --- |
+| 1 | extends |
+| 2 | includes |
+| 3 | constants |
+| 4 | attrs |
+| 5 | enums |
+| 6 | associations |
+| 7 | validations |
+| 8 | callbacks |
+| 9 | scopes |
+| 10 | additional config |
+| 11 | class methods |
+| 12 | public instance methods |
+| 13 | protected instance methods |
+| 14 | private instance methods |
+
+Associations come before validations because `belongs_to` is both structure and an
+implicit presence validation. Rails has no official macro-order rule; the order is
+configurable:
+
+```yaml
+organize:
+  section_order:
+    - extends
+    - includes
+    - constants
+    - attrs
+    - enums
+    - validations
+    - associations
+    - callbacks
+    - scopes
+    - additional_config
+    - class_methods
+    - public_instance_methods
+    - protected_instance_methods
+    - private_instance_methods
+```
+
+The organizer also adds missing `belongs_to` lines and presence/length validations
+from the schema, deduplicated against what is already in the file. It preserves
+comments, multiline statements, heredocs, Sorbet `sig` blocks, and method visibility.
+Running it twice is a no-op.
+
+### Load-safety guard
+
+Ruby class bodies execute top to bottom. The organizer skips a file rather than
+reorder it when the move could change class-load behavior. The concrete case:
+
+```ruby
+class User < ApplicationRecord
+  def self.roles = %w[admin member]
+  validates :role, inclusion: { in: roles }
+end
+```
+
+The canonical order would move `class << self` below validations, so `roles` would be
+undefined when `validates` evaluates its options. The organizer reports the file and
+symbol, leaves the file unchanged, and the other modules still annotate it.
+
+The guard also flags class-level `class_eval`, `module_eval`, `define_method`, `send`,
+and `const_set`. To override deliberately:
+
+```yaml
+organize:
+  preserve_order_sensitive: false
+```
+
+`reorder_existing: false` disables reorganization entirely; the file is left as-is.
+
+## Backups, dry run, and check
+
+Backups are on by default and live outside every autoload path:
+
+```
+.annotate_rails/backups/<timestamp>/app/models/user.rb
+```
+
+```yaml
+organize:
+  backup: true
+  backup_dir: .annotate_rails/backups
+  backup_limit: 10
+```
+
+```bash
+rails annotate_rails:backups:list
+rails 'annotate_rails:restore[app/models/user.rb]'
 DRY_RUN=1 rails annotate_rails:organize
 rails annotate_rails:check
 ```
 
-See the full documentation in the repository README.
+`check` exits non-zero when organize, controller, or callback annotations are stale.
+Annotaterb's models/routes passes are skipped in dry-run mode.
+
+## Hooks
+
+- `db:migrate`, `db:rollback`, and the related migration tasks run every enabled module.
+- `rails g model` organizes the new model file immediately.
+- `rails g controller` annotates the new controller after its routes are added.
+- `rails g scaffold` / `resource` organize the model and annotate the generated controller.
+
+```bash
+ANNOTATE_RAILS_SKIP_ON_DB_TASKS=1 rails db:migrate
+```
+
+## Updating annotaterb
+
+The gem depends on `annotaterb ~> 4.26` and calls its public runner. Upstream updates
+flow through Bundler:
+
+```bash
+bundle update annotaterb
+```
+
+The gem repository also ships `rake annotate_rails:upstream_check`, which compares the
+latest RubyGems release to the gemspec constraint and fails when a bump is needed. The
+weekly GitHub workflow runs it.
+
+A copied source tree would duplicate `AnnotateRb` and collide with `annotaterb`. The
+dependency is deliberate.
+
+## Development
+
+```bash
+bundle install
+bundle exec rake test
+```
+
+The suite covers config, route mapping, controller modes, model metadata, model
+organization and guards, callbacks, backups, and the module runner. The end-to-end
+flow is also verified against a generated Rails application.
+
+## Credits
+
+See [CREDITS.md](CREDITS.md). MIT licensed.
