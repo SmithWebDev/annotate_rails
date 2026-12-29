@@ -125,4 +125,50 @@ class ConsoleTest < Minitest::Test
       assert_equal AnnotateRails::Sections::ORDER, AnnotateRails.section_order(root: dir)
     end
   end
+
+  def test_hirb_install_is_silent_when_disabled
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, ".annotate_rails.yml"), "console:\n  hirb: false\n")
+      AnnotateRails.reset_config!
+      out = StringIO.new
+
+      AnnotateRails::Console.install!(root: dir, hirb: nil, out: out)
+
+      assert_empty out.string
+    end
+  end
+
+  def test_hirb_install_reminds_when_missing
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, ".annotate_rails.yml"), "console:\n  hirb: true\n")
+      AnnotateRails.reset_config!
+      out = StringIO.new
+
+      AnnotateRails::Console.install!(root: dir, hirb: nil, out: out)
+
+      assert_includes out.string, 'gem "hirb"'
+    end
+  end
+
+  def test_hirb_install_enables_available_hirb
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, ".annotate_rails.yml"), "console:\n  hirb: true\n")
+      AnnotateRails.reset_config!
+      out = StringIO.new
+      fake = Class.new do
+        class << self
+          attr_reader :enabled
+        end
+
+        def self.enable
+          @enabled = true
+        end
+      end
+
+      AnnotateRails::Console.install!(root: dir, hirb: fake, out: out)
+
+      assert fake.enabled
+      assert_empty out.string
+    end
+  end
 end

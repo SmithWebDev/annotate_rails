@@ -15,5 +15,9 @@ module AnnotateRails
 
       AnnotateRails::Core.load_rake_tasks
     end
+
+    console do
+      AnnotateRails::Console.install!
+    end
   end
 end

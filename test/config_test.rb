@@ -175,4 +175,28 @@ class ConfigTest < Minitest::Test
       assert_match(/missing/, error.message)
     end
   end
+
+  def test_console_hirb_defaults_off
+    config = AnnotateRails::Config.new(File.join(Dir.mktmpdir, "missing.yml"))
+    refute config.console_hirb?
+  end
+
+  def test_console_hirb_override
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, ".annotate_rails.yml")
+      File.write(path, "console:\n  hirb: true\n")
+
+      assert AnnotateRails::Config.new(path).console_hirb?
+    end
+  end
+
+  def test_rejects_non_boolean_console_hirb
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, ".annotate_rails.yml")
+      File.write(path, "console:\n  hirb: sometimes\n")
+
+      error = assert_raises(AnnotateRails::ConfigError) { AnnotateRails::Config.new(path) }
+      assert_match(/hirb/, error.message)
+    end
+  end
 end

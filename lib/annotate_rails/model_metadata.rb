@@ -2,7 +2,7 @@
 
 module AnnotateRails
   class ModelMetadata
-    Column = Struct.new(:name, :type, :null, :limit, keyword_init: true)
+    Column = Struct.new(:name, :type, :null, :limit, :default, keyword_init: true)
 
     class << self
       def for(model)
@@ -61,7 +61,8 @@ module AnnotateRails
         name: column.name.to_s,
         type: column.type.to_sym,
         null: column.null,
-        limit: column.limit
+        limit: column.limit,
+        default: column.default
       )
     end
 

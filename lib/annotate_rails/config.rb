@@ -31,6 +31,9 @@ module AnnotateRails
         "max_call_sites" => 20,
         "skip" => []
       },
+      "console" => {
+        "hirb" => false
+      },
       "organize" => {
         "reorder_existing" => true,
         "preserve_order_sensitive" => true,
@@ -81,6 +84,10 @@ module AnnotateRails
 
     def view_component_skip
       Array(view_components["skip"]).map(&:to_s)
+    end
+
+    def console_hirb?
+      !!data.fetch("console")["hirb"]
     end
 
     def organize
@@ -289,6 +296,10 @@ module AnnotateRails
 
       unless max_view_component_call_sites.positive?
         raise ConfigError, "view_components.max_call_sites must be positive in #{path}"
+      end
+
+      unless [true, false].include?(data.fetch("console")["hirb"])
+        raise ConfigError, "console.hirb must be true or false in #{path}"
       end
     end
 

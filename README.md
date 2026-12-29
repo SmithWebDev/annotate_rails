@@ -61,6 +61,7 @@ rails g annotate_rails:install --controller-annotations=summary
 rails g annotate_rails:install --view-components
 rails g annotate_rails:install --only=view_components
 rails g annotate_rails:install --preview
+rails g annotate_rails:install --hirb
 rails g annotate_rails:install --skip-initial-run
 ```
 
@@ -289,6 +290,7 @@ AnnotateRails.preview(User, section_order: [...])
 AnnotateRails.preview(User, insert_only: true)
 AnnotateRails.preview_all
 AnnotateRails.sections
+AnnotateRails.probe(User)
 ```
 
 From the shell:
@@ -325,6 +327,25 @@ Three ways, all ending at the same `.annotate_rails.yml`:
 `.annotate_rails.yml` and comments outside the `section_order` block, and backs up the
 previous config under `.annotate_rails/backups/config/`. It does not apply the order;
 run `rails annotate_rails:organize` or `db:migrate`.
+
+### Console probe
+
+`AnnotateRails.probe(User)` prints columns (primary key first), indexes, actual
+associations, and validations. It is read-only and does not depend on Hirb.
+
+### Optional Hirb
+
+Hirb table output is optional and off by default:
+
+```yaml
+console:
+  hirb: true
+```
+
+Add `gem "hirb"` to the app, or pass `--hirb` to the installer. At console startup the
+gem tries `require "irb"`, `require "hirb"`, and `Hirb.enable`. If Hirb is missing, it
+prints a one-line reminder; if Hirb raises, it prints a warning and the console
+continues. Hirb 0.7.3 is unmaintained, so the guard keeps it from breaking the console.
 
 ## Backups, dry run, and check
 

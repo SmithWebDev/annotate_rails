@@ -37,6 +37,42 @@ module AnnotateRails
     end
   end
 
+  module Console
+    module_function
+
+    def install!(hirb: :auto, out: $stderr, root: nil)
+      begin
+        config = AnnotateRails.config(root: root)
+      rescue ConfigError => e
+        out.puts "annotate_rails config error: #{e.message}"
+        return
+      end
+
+      return unless config.console_hirb?
+      return if hirb == false
+
+      begin
+        require "irb"
+
+        if hirb == :auto
+          require "hirb"
+          hirb = Hirb
+        end
+
+        if hirb.nil?
+          out.puts "Hirb is not installed; add `gem \"hirb\"` or set console.hirb: false."
+          return
+        end
+
+        hirb.enable
+      rescue LoadError
+        out.puts "Hirb is not installed; add `gem \"hirb\"` or set console.hirb: false."
+      rescue StandardError => e
+        out.puts "Hirb could not be enabled: #{e.message}"
+      end
+    end
+  end
+
   class << self
     # Loads and memoizes the project config. The console uses the current
     # directory; tests and explicit callers can pass a root.
@@ -143,7 +179,110 @@ module AnnotateRails
       end
     end
 
+    # Prints a model_probe-style summary without writing anything.
+    def probe(model, out: $stdout)
+      model = resolve_model(model)
+      lines = probe_lines(model)
+      out.puts lines
+      lines
+    rescue StandardError => e
+      out.puts "probe failed: #{e.message}"
+      nil
+    end
+
     private
+
+    def probe_lines(model)
+      metadata = ModelMetadata.for(model)
+      lines = ["# annotate_rails probe for #{model.name}"]
+      lines << "# Table: #{model.table_name}" if model.respond_to?(:table_name)
+      lines << "# Primary key: #{model.primary_key}" if model.respond_to?(:primary_key)
+      lines << "#"
+      lines.concat(column_lines(metadata))
+      lines << "#"
+      lines.concat(association_lines(model, metadata))
+      lines << "#"
+      lines.concat(validation_lines(model, metadata))
+      lines << "#"
+      lines.concat(index_lines(model))
+      lines.join("\n")
+    end
+
+    def column_lines(metadata)
+      columns = metadata.columns.sort_by do |column|
+        [column.name == metadata.primary_key ? 0 : 1, column.name]
+      end
+      return ["# Columns: (unavailable)"] if columns.empty?
+
+      name_width = columns.map { |column| column.name.length }.max
+      type_width = columns.map { |column| column.type.to_s.length }.max
+      lines = ["# Columns:"]
+
+      columns.each do |column|
+        flags = []
+        flags << "not null" unless column.null
+        flags << "primary key" if column.name == metadata.primary_key
+        flags << "default=#{column.default.inspect}" unless column.default.nil?
+        flags << "limit=#{column.limit}" if column.limit
+        lines << "#   #{column.name.ljust(name_width)}  #{column.type.to_s.ljust(type_width)}  #{flags.join(", ")}".rstrip
+      end
+
+      lines
+    end
+
+    def association_lines(model, metadata)
+      associations = if model.respond_to?(:reflect_on_all_associations)
+        model.reflect_on_all_associations.map do |association|
+          "#{association.macro} :#{association.name}"
+        end
+      else
+        []
+      end
+      associations = metadata.associations if associations.empty?
+
+      return ["# Associations: (none)"] if associations.empty?
+
+      ["# Associations:", *associations.uniq.map { |line| "#   #{line}" }]
+    end
+
+    def validation_lines(model, metadata)
+      validations = if model.respond_to?(:validators)
+        model.validators.map { |validator| format_validator(validator) }
+      else
+        []
+      end
+      validations = metadata.validations if validations.empty?
+
+      return ["# Validations: (none)"] if validations.empty?
+
+      ["# Validations:", *validations.uniq.map { |line| "#   #{line}" }]
+    end
+
+    def format_validator(validator)
+      attributes = validator.attributes.map { |attribute| ":#{attribute}" }.join(", ")
+      options = validator.options.empty? ? "true" : validator.options.inspect
+      "validates #{attributes}, #{validator.kind}: #{options}"
+    rescue StandardError
+      "validates #{validator.attributes.map { |attribute| ":#{attribute}" }.join(", ")}"
+    end
+
+    def index_lines(model)
+      return ["# Indexes: (unavailable)"] unless model.respond_to?(:connection) && model.respond_to?(:table_name)
+
+      indexes = model.connection.indexes(model.table_name)
+      return ["# Indexes: (none)"] if indexes.empty?
+
+      lines = ["# Indexes:"]
+      indexes.sort_by(&:name).each do |index|
+        entry = "#   #{index.name} (#{index.columns.join(", ")})"
+        entry += " unique" if index.unique
+        entry += " where(#{index.where})" if index.where
+        lines << entry
+      end
+      lines
+    rescue StandardError
+      ["# Indexes: (unavailable)"]
+    end
 
     def resolve_model(model)
       model.is_a?(String) ? model.constantize : model

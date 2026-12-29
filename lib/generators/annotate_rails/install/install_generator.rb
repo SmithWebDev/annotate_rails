@@ -15,6 +15,7 @@ module AnnotateRails
       class_option :skip_callbacks, type: :boolean, default: false
       class_option :skip_organize, type: :boolean, default: false
       class_option :view_components, type: :boolean, default: false, desc: "Enable the default-off view_components module"
+      class_option :hirb, type: :boolean, default: false, desc: "Enable Hirb in the Rails console (requires gem 'hirb')"
       class_option :controller_annotations, type: :string, default: "inline", desc: "inline, summary, or both"
       class_option :preview, type: :boolean, default: false, desc: "Preview organization on existing models without writing"
       class_option :skip_initial_run, type: :boolean, default: false
@@ -89,6 +90,12 @@ module AnnotateRails
         say "Custom order:     AnnotateRails.preview(User, section_order: [...])"
       end
 
+      def print_console_hint
+        return unless options[:hirb]
+
+        say "Hirb is enabled in config; ensure `gem \"hirb\"` is in the Gemfile."
+      end
+
       private
 
       def enabled_modules
@@ -123,6 +130,10 @@ module AnnotateRails
             call_sites: true
             max_call_sites: 20
             skip: []
+
+          console:
+            # requires the optional hirb gem
+            hirb: #{options[:hirb]}
 
           organize:
             # true = full reorganization; false = insert-only (no code motion)

@@ -24,6 +24,9 @@
 - **Herb** — https://github.com/marcoroth/herb
   Optional integration (MIT). HTML-aware ERB parsing for static component call sites.
 
+- **Hirb** — https://github.com/cldwalker/hirb
+  Optional integration (MIT). Table output in the Rails console.
+
 Portions of the callback inspector and callback annotator are adapted from
 `annotate_callbacks`. The model section template is adapted from `model_probe`. The
 controller route comment format is adapted from `annotate_controllers`. Each
