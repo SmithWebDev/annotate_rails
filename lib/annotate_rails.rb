@@ -4,3 +4,6 @@ require "annotaterb"
 require "prism"
 
 require_relative "annotate_rails/version"
+require_relative "annotate_rails/sections"
+require_relative "annotate_rails/config"
+require_relative "annotate_rails/route_mapper"
