@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "callback_inspector"
+require_relative "model_discovery"
 require_relative "source_file"
 
 module AnnotateRails
@@ -166,27 +167,7 @@ module AnnotateRails
     end
 
     def models_by_file(root)
-      model_root = File.expand_path(File.join(root, "app", "models"))
-      models = if defined?(::ApplicationRecord)
-        ::ApplicationRecord.descendants
-      elsif defined?(::ActiveRecord::Base)
-        ::ActiveRecord::Base.descendants
-      else
-        []
-      end
-
-      models.sort_by { |model| model.name.to_s }.each_with_object({}) do |model, result|
-        next if model.abstract_class?
-        next if model.name.nil?
-
-        file_path = Object.const_source_location(model.name)&.first
-        next unless file_path
-
-        absolute = File.expand_path(file_path)
-        next unless absolute.start_with?("#{model_root}/")
-
-        result[absolute] ||= model
-      end
+      AnnotateRails::ModelDiscovery.models(root: root).to_h { |model, path| [path, model] }
     end
   end
 end
