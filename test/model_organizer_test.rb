@@ -222,10 +222,10 @@ class ModelOrganizerTest < Minitest::Test
     assert_includes organized, "end\n"
   end
 
-  def test_insert_only_mode_is_currently_skipped
+  def test_reorder_existing_false_skips_organization
     result = organize("class User < ApplicationRecord\nend\n", reorder_existing: false)
 
     assert_equal :skipped, result.status
-    assert result.warnings.any? { |warning| warning.include?("insert-only") }
+    assert result.warnings.any? { |warning| warning.include?("reorder_existing") }
   end
 end

@@ -45,7 +45,7 @@ module AnnotateRails
       if body && !body.is_a?(Prism::StatementsNode)
         return skipped(source, "class body is not a simple statement list")
       end
-      return skipped(source, "insert-only mode is not implemented; organization skipped") unless reorder_existing
+      return skipped(source, "reorder_existing is false; organization skipped") unless reorder_existing
 
       source_lines = source.lines
       class_line_index = class_node.location.start_line - 1
@@ -366,6 +366,7 @@ module AnnotateRails
 
       out.concat(visibility.leading.lines) unless visibility.leading.empty?
       out << "#{indent}#{visibility.keyword}\n"
+      out << "\n"
     end
 
     def ensure_blank(lines)
@@ -432,7 +433,8 @@ module AnnotateRails
     def order_sensitive_warnings(entries)
       warnings = []
       definitions = definition_map(entries)
-      indexes = section_order.each_with_index.to_h
+      order = section_order + (Sections::ORDER - section_order)
+      indexes = order.each_with_index.to_h
 
       entries.each do |entry|
         next if method_entry?(entry)
