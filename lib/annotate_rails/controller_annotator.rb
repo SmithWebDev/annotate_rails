@@ -14,10 +14,11 @@ module AnnotateRails
 
     attr_reader :routes, :mode, :root
 
-    def initialize(routes:, mode: "inline", root: Dir.pwd)
+    def initialize(routes:, mode: "inline", root: Dir.pwd, dry_run: false)
       @routes = routes.respond_to?(:routes) ? routes.routes : Array(routes)
       @mode = mode.to_s
       @root = root
+      @dry_run = dry_run
       unless %w[inline summary both].include?(@mode)
         raise ArgumentError, "mode must be inline, summary, or both"
       end
@@ -70,6 +71,7 @@ module AnnotateRails
       output = output.gsub("\n", "\r\n") if crlf
 
       return Result.new(status: :unchanged, path: path) if output == raw
+      return Result.new(status: :would_change, path: path) if @dry_run
 
       SourceFile.write_atomic(path, output)
       Result.new(status: :annotated, path: path)

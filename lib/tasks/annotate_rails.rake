@@ -1,0 +1,36 @@
+# frozen_string_literal: true
+
+namespace :annotate_rails do
+  desc "Run all enabled annotate_rails modules"
+  task all: :environment do
+    AnnotateRails::Runner.new.run_all
+  end
+
+  %i[models routes controllers callbacks organize].each do |name|
+    desc "Run the annotate_rails #{name} module"
+    task name => :environment do
+      AnnotateRails::Runner.new.run(name)
+    end
+  end
+
+  desc "Exit non-zero when organize, controller, or callback annotations are stale"
+  task check: :environment do
+    results = AnnotateRails::Runner.new(dry_run: true).run_all
+    changed = results.any? { |result| %i[would_change organized].include?(result.status) }
+    abort "annotate_rails:check failed; run rails annotate_rails:all" if changed
+  end
+
+  namespace :backups do
+    desc "List annotate_rails backups"
+    task :list do
+      AnnotateRails::Runner.new.backup.list.each { |path| puts path }
+    end
+  end
+
+  desc "Restore the newest backup for a path: annotate_rails:restore[app/models/user.rb]"
+  task :restore, [:path] do |_task, args|
+    path = args[:path] or abort "usage: rails annotate_rails:restore[app/models/user.rb]"
+    restored = AnnotateRails::Runner.new.backup.restore(path)
+    puts(restored ? "restored #{path}" : "no backup for #{path}")
+  end
+end

@@ -14,7 +14,7 @@ module AnnotateRails
 
     Result = Struct.new(:status, :path, :message, keyword_init: true)
 
-    def annotate(model_class, file_path, callbacks: nil)
+    def annotate(model_class, file_path, callbacks: nil, dry_run: false)
       return Result.new(status: :skipped, path: file_path, message: "file not found") unless File.file?(file_path)
 
       callbacks ||= CallbackInspector.new(model_class).callbacks
@@ -25,6 +25,7 @@ module AnnotateRails
 
       if callbacks.empty?
         return Result.new(status: :skipped, path: file_path) if cleaned == source
+        return Result.new(status: :would_change, path: file_path) if dry_run
 
         write(file_path, cleaned, crlf)
         return Result.new(status: :removed, path: file_path)
@@ -41,6 +42,7 @@ module AnnotateRails
       new_source = lines.join
       new_source += "\n" unless new_source.end_with?("\n")
       return Result.new(status: :unchanged, path: file_path) if new_source == source
+      return Result.new(status: :would_change, path: file_path) if dry_run
 
       write(file_path, new_source, crlf)
       Result.new(status: :annotated, path: file_path)
@@ -48,11 +50,11 @@ module AnnotateRails
       Result.new(status: :error, path: file_path, message: e.message)
     end
 
-    def annotate_all(root: Dir.pwd)
+    def annotate_all(root: Dir.pwd, dry_run: false)
       results = Hash.new { |hash, key| hash[key] = [] }
 
       models_by_file(root).each do |file_path, model_class|
-        result = annotate(model_class, file_path)
+        result = annotate(model_class, file_path, dry_run: dry_run)
         results[result.status] << file_path
       rescue StandardError => e
         results[:errors] << { file: file_path, error: e.message }
