@@ -54,8 +54,13 @@ module AnnotateRails
 
       def add_gitignore_entry
         path = File.join(destination_root, ".gitignore")
-        content = File.exist?(path) ? File.read(path) : ""
-        return if content.include?(".annotate_rails/")
+
+        unless File.exist?(path)
+          create_file ".gitignore", "# See https://git-scm.com/docs/gitignore\n\n.annotate_rails/\n"
+          return
+        end
+
+        return if File.read(path).include?(".annotate_rails/")
 
         append_to_file ".gitignore", "\n.annotate_rails/\n"
       end

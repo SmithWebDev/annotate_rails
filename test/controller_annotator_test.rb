@@ -204,6 +204,30 @@ class ControllerAnnotatorTest < Minitest::Test
     end
   end
 
+  def test_replaces_scaffold_route_comments
+    source = <<~RUBY
+      class NotesController < ApplicationController
+        # GET /notes or /notes.json
+        def index
+        end
+      end
+    RUBY
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "app/controllers/notes_controller.rb")
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, source)
+
+      routes = [route(verb: "GET", path: "/notes", action: "index", name: "notes", controller: "notes")]
+      annotator = AnnotateRails::ControllerAnnotator.new(routes: routes, mode: "inline", root: dir)
+      annotator.annotate_file(path, controller_path: "notes")
+
+      content = File.read(path)
+      refute_includes content, "# GET /notes or /notes.json"
+      assert_includes content, "# GET /notes (notes_path)"
+    end
+  end
+
   def test_rejects_unknown_mode
     assert_raises(ArgumentError) do
       AnnotateRails::ControllerAnnotator.new(routes: [], mode: "loud")

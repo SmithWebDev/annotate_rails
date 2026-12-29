@@ -20,25 +20,40 @@ module AnnotateRails
     ].freeze
 
     LABELS = {
-      extends: "extends",
-      includes: "includes",
-      constants: "constants",
-      attrs: "attrs",
-      enums: "enums",
-      associations: "associations",
-      validations: "validations",
-      callbacks: "callbacks",
-      scopes: "scopes",
-      additional_config: "additional config (accepts_nested_attribute_for, etc.)",
-      class_methods: "class methods",
-      public_instance_methods: "public instance methods",
-      protected_instance_methods: "protected instance methods",
-      private_instance_methods: "private instance methods"
+      extends: "extends ....................................................................",
+      includes: "includes ...................................................................",
+      constants: "constants ..................................................................",
+      attrs: "attrs ......................................................................",
+      enums: "enums ......................................................................",
+      associations: "associations ...............................................................",
+      validations: "validations ................................................................",
+      callbacks: "callbacks ..................................................................",
+      scopes: "scopes .....................................................................",
+      additional_config: "additional config (accepts_nested_attribute_for, etc.) .....................",
+      class_methods: "class methods ..............................................................",
+      public_instance_methods: "public instance methods ....................................................",
+      protected_instance_methods: "protected instance methods .................................................",
+      private_instance_methods: "private instance methods ..................................................."
     }.freeze
 
-    LABEL_TO_KEY = LABELS.to_h { |key, label| [label, key] }.freeze
+    HEADER_PREFIXES = {
+      "extends" => :extends,
+      "includes" => :includes,
+      "constants" => :constants,
+      "attrs" => :attrs,
+      "enums" => :enums,
+      "associations" => :associations,
+      "validations" => :validations,
+      "callbacks" => :callbacks,
+      "scopes" => :scopes,
+      "additional config" => :additional_config,
+      "class methods" => :class_methods,
+      "public instance methods" => :public_instance_methods,
+      "protected instance methods" => :protected_instance_methods,
+      "private instance methods" => :private_instance_methods
+    }.freeze
 
-    HEADER_PATTERN = /\A(?<indent>[ \t]*)#[ \t]*(?<label>extends|includes|constants|attrs|enums|associations|validations|callbacks|scopes|additional config(?:[^\n]*)|class methods|public instance methods|protected instance methods|private instance methods)(?=[ \t]*(?:\n|\z))/
+    HEADER_PATTERN = /\A(?<indent>[ \t]*)#[ \t]*(?<label>#{HEADER_PREFIXES.keys.map { |prefix| Regexp.escape(prefix) }.join("|")})\b/
 
     module_function
 
@@ -46,11 +61,7 @@ module AnnotateRails
       match = HEADER_PATTERN.match(line)
       return nil unless match
 
-      label = match[:label]
-      LABEL_TO_KEY.each do |known_label, key|
-        return key if label.start_with?(known_label)
-      end
-      nil
+      HEADER_PREFIXES.find { |prefix, _key| match[:label].start_with?(prefix) }&.last
     end
 
     def header_line(key, indent = "  ")

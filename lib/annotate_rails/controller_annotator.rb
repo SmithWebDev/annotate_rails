@@ -9,6 +9,7 @@ module AnnotateRails
 
     SUMMARY_MARKER = /\A\s*# == Controller Information\s*\z/
     INLINE_PATTERN = /\A[ \t]*#[ \t]+(?:GET|POST|PATCH|PUT|DELETE|HEAD|OPTIONS|ANY)[ \t]+\S+(?:[ \t]+\([a-z0-9_]+_path\))?[ \t]*\z/
+    SCAFFOLD_ROUTE_PATTERN = /\A[ \t]*#[ \t]+(?:GET|POST|PATCH\/PUT|PUT|DELETE)[ \t]+\S+(?:[ \t]+or[ \t]+\S+)?[ \t]*\z/
     FILTER_PATTERN = /\A(?:(?:prepend_|append_)?(?:before|after|around)_(?:action|filter)|skip_(?:before|after|around)_action)\z/
     MAGIC_COMMENT = /#\s*(?:-\*-\s*)?(?:coding|encoding|frozen_string_literal|warn_indent|typed):/
 
@@ -92,7 +93,10 @@ module AnnotateRails
     def strip_generated(source)
       lines = source.lines
       without_summary = remove_summary_block(lines)
-      without_summary.reject { |line| line.chomp.match?(INLINE_PATTERN) }.join
+      without_summary.reject do |line|
+        stripped = line.chomp
+        stripped.match?(INLINE_PATTERN) || stripped.match?(SCAFFOLD_ROUTE_PATTERN)
+      end.join
     end
 
     def remove_summary_block(lines)

@@ -1,15 +1,19 @@
 # frozen_string_literal: true
 
 namespace :annotate_rails do
+  runner = lambda do
+    AnnotateRails::Runner.new(dry_run: %w[1 true].include?(ENV["DRY_RUN"]))
+  end
+
   desc "Run all enabled annotate_rails modules"
   task all: :environment do
-    AnnotateRails::Runner.new.run_all
+    runner.call.run_all
   end
 
   %i[models routes controllers callbacks organize].each do |name|
     desc "Run the annotate_rails #{name} module"
     task name => :environment do
-      AnnotateRails::Runner.new.run(name)
+      runner.call.run(name)
     end
   end
 
