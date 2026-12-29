@@ -38,7 +38,7 @@ module AnnotateRails
 
     LABEL_TO_KEY = LABELS.to_h { |key, label| [label, key] }.freeze
 
-    HEADER_PATTERN = /\A(?<indent>[ \t]*)#[ \t]*(?<label>extends|includes|constants|attrs|enums|associations|validations|callbacks|scopes|additional config(?:[^\n]*)|class methods|public instance methods|protected instance methods|private instance methods)\b/
+    HEADER_PATTERN = /\A(?<indent>[ \t]*)#[ \t]*(?<label>extends|includes|constants|attrs|enums|associations|validations|callbacks|scopes|additional config(?:[^\n]*)|class methods|public instance methods|protected instance methods|private instance methods)(?=[ \t]*(?:\n|\z))/
 
     module_function
 
