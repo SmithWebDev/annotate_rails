@@ -1,0 +1,118 @@
+# frozen_string_literal: true
+
+require "rails/generators"
+require "annotate_rails"
+
+module AnnotateRails
+  module Generators
+    class InstallGenerator < Rails::Generators::Base
+      source_root File.expand_path("templates", __dir__)
+
+      class_option :only, type: :string, default: nil, desc: "Comma-separated modules to enable"
+      class_option :skip_models, type: :boolean, default: false
+      class_option :skip_routes, type: :boolean, default: false
+      class_option :skip_controllers, type: :boolean, default: false
+      class_option :skip_callbacks, type: :boolean, default: false
+      class_option :skip_organize, type: :boolean, default: false
+      class_option :controller_annotations, type: :string, default: "inline", desc: "inline, summary, or both"
+      class_option :skip_initial_run, type: :boolean, default: false
+
+      def create_config
+        create_file ".annotate_rails.yml", config_contents
+      end
+
+      def create_hook
+        source_paths << File.expand_path("../hook/templates", __dir__)
+        copy_file "annotate_rails.rake", "lib/tasks/annotate_rails.rake"
+      end
+
+      def create_generator_hook
+        create_file "config/initializers/annotate_rails.rb", <<~RUBY
+          # frozen_string_literal: true
+
+          require "annotate_rails"
+
+          AnnotateRails::GeneratorHooks.install!
+        RUBY
+      end
+
+      def ensure_annotaterb_config
+        return if File.exist?(File.join(destination_root, ".annotaterb.yml"))
+
+        generate "annotate_rb:config"
+      rescue StandardError => e
+        say_status :warning, "could not generate .annotaterb.yml: #{e.message}", :yellow
+      end
+
+      def warn_about_annotaterb_hook
+        return unless File.exist?(File.join(destination_root, "lib/tasks/annotate_rb.rake"))
+
+        say_status :warning,
+          "lib/tasks/annotate_rb.rake exists. AnnotateRails runs annotaterb itself; remove it to avoid double annotation.",
+          :yellow
+      end
+
+      def add_gitignore_entry
+        path = File.join(destination_root, ".gitignore")
+        content = File.exist?(path) ? File.read(path) : ""
+        return if content.include?(".annotate_rails/")
+
+        append_to_file ".gitignore", "\n.annotate_rails/\n"
+      end
+
+      def run_initial_pass
+        return if options[:skip_initial_run]
+
+        AnnotateRails::Runner.new(root: destination_root).run_all
+      rescue StandardError => e
+        say_status :warning, "initial annotate_rails run failed: #{e.message}", :yellow
+      end
+
+      private
+
+      def enabled_modules
+        @enabled_modules ||= if options[:only]
+          options[:only].split(",").map(&:strip).reject(&:empty?)
+        else
+          AnnotateRails::Config::MODULE_NAMES.reject { |name| options[:"skip_#{name}"] }
+        end
+      end
+
+      def config_contents
+        modules = AnnotateRails::Config::MODULE_NAMES.map do |name|
+          "  #{name}: #{enabled_modules.include?(name)}"
+        end.join("\n")
+
+        <<~YAML
+          # annotate_rails configuration
+          modules:
+          #{modules}
+
+          controller_annotations: #{options[:controller_annotations]}
+
+          organize:
+            reorder_existing: true
+            preserve_order_sensitive: true
+            backup: true
+            backup_dir: .annotate_rails/backups
+            backup_limit: 10
+            section_order:
+              - extends
+              - includes
+              - constants
+              - attrs
+              - enums
+              - associations
+              - validations
+              - callbacks
+              - scopes
+              - additional_config
+              - class_methods
+              - public_instance_methods
+              - protected_instance_methods
+              - private_instance_methods
+        YAML
+      end
+    end
+  end
+end

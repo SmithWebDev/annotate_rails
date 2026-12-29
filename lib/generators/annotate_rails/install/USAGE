@@ -1,0 +1,9 @@
+Description:
+    Installs the full annotate_rails suite: config, migration hook,
+    generator hook, and annotaterb config.
+
+Example:
+    rails generate annotate_rails:install
+    rails generate annotate_rails:install --only=models,controllers
+    rails generate annotate_rails:install --skip-organize
+    rails generate annotate_rails:install --controller-annotations=summary

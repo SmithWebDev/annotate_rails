@@ -1,0 +1,5 @@
+Description:
+    Copies the annotate_rails rake hook into lib/tasks.
+
+Example:
+    rails generate annotate_rails:hook
