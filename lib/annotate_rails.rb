@@ -20,6 +20,7 @@ require_relative "annotate_rails/view_component_annotator"
 require_relative "annotate_rails/view_component_call_sites"
 require_relative "annotate_rails/modules"
 require_relative "annotate_rails/runner"
+require_relative "annotate_rails/console"
 require_relative "annotate_rails/core"
 require_relative "annotate_rails/generator_hooks"
 require_relative "annotate_rails/railtie" if defined?(Rails::Railtie)

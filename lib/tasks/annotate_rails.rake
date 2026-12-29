@@ -10,6 +10,17 @@ namespace :annotate_rails do
     runner.call.run_all
   end
 
+  desc "Preview model organization without writing"
+  task :preview, [:model] => :environment do |_task, args|
+    order = ENV["SECTION_ORDER"]&.split(",")&.map(&:strip)&.reject(&:empty?)&.map(&:to_sym)
+
+    if args[:model].to_s.empty?
+      AnnotateRails.preview_all(section_order: order)
+    else
+      AnnotateRails.preview(args[:model].constantize, section_order: order)
+    end
+  end
+
   %i[models routes controllers callbacks view_components organize].each do |name|
     desc "Run the annotate_rails #{name} module"
     task name => :environment do

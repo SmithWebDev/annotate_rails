@@ -102,4 +102,77 @@ class ConfigTest < Minitest::Test
       assert_match(/call_sites/, error.message)
     end
   end
+
+  def test_section_order_setter_rejects_unknown_and_duplicate_keys
+    config = AnnotateRails::Config.new(File.join(Dir.mktmpdir, "missing.yml"))
+
+    assert_raises(AnnotateRails::ConfigError) do
+      config.section_order = %i[extends nope]
+    end
+
+    assert_raises(AnnotateRails::ConfigError) do
+      config.section_order = %i[extends extends]
+    end
+  end
+
+  def test_save_preserves_comments_and_other_keys
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, ".annotate_rails.yml")
+      order = AnnotateRails::Sections::ORDER.reverse
+      File.write(path, <<~YAML)
+        # top comment
+        modules:
+          organize: true
+
+        organize:
+          reorder_existing: true
+          # keep this comment
+          section_order:
+            - extends
+            - includes
+
+        controller_annotations: inline
+      YAML
+
+      config = AnnotateRails::Config.new(path)
+      config.section_order = order
+      config.save
+
+      content = File.read(path)
+      assert_includes content, "# top comment"
+      assert_includes content, "# keep this comment"
+      assert_includes content, "reorder_existing: true"
+      assert_includes content, "controller_annotations: inline"
+      assert_includes content, "- private_instance_methods"
+      assert_equal order, AnnotateRails::Config.new(path).section_order
+
+      backups = Dir.glob(File.join(dir, ".annotate_rails/backups/config/**/*.yml"))
+      assert backups.any?
+    end
+  end
+
+  def test_save_creates_the_config_file
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, ".annotate_rails.yml")
+      order = AnnotateRails::Sections::ORDER.reverse
+
+      config = AnnotateRails::Config.new(path)
+      config.section_order = order
+      config.save
+
+      assert File.file?(path)
+      assert_equal order, AnnotateRails::Config.new(path).section_order
+    end
+  end
+
+  def test_save_requires_a_complete_section_order
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, ".annotate_rails.yml")
+      config = AnnotateRails::Config.new(path)
+      config.section_order = AnnotateRails::Sections::ORDER.first(5)
+
+      error = assert_raises(AnnotateRails::ConfigError) { config.save }
+      assert_match(/missing/, error.message)
+    end
+  end
 end

@@ -9,7 +9,7 @@ module AnnotateRails
 
     def write_atomic(path, content)
       directory = File.dirname(path)
-      mode = File.stat(path).mode
+      mode = File.exist?(path) ? File.stat(path).mode : 0o644
 
       Tempfile.create(["annotate_rails", ".rb"], directory) do |tempfile|
         tempfile.binmode

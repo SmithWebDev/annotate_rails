@@ -60,6 +60,7 @@ rails g annotate_rails:install --skip-callbacks --skip-organize
 rails g annotate_rails:install --controller-annotations=summary
 rails g annotate_rails:install --view-components
 rails g annotate_rails:install --only=view_components
+rails g annotate_rails:install --preview
 rails g annotate_rails:install --skip-initial-run
 ```
 
@@ -277,6 +278,53 @@ end
 Because code does not move, headers follow the current source order rather than the
 canonical order, and empty sections are omitted. The mode is reversible by removing
 the generated lines. Use `modules.organize: false` to disable the organizer entirely.
+
+## Console preview and custom section order
+
+Preview runs the same organizer in memory and prints the result. It never writes.
+
+```ruby
+AnnotateRails.preview(User)
+AnnotateRails.preview(User, section_order: [...])
+AnnotateRails.preview(User, insert_only: true)
+AnnotateRails.preview_all
+AnnotateRails.sections
+```
+
+From the shell:
+
+```bash
+rails annotate_rails:preview[User]
+SECTION_ORDER=extends,includes,constants,attrs,enums,associations,validations,callbacks,scopes,additional_config,class_methods,public_instance_methods,protected_instance_methods,private_instance_methods \
+  rails annotate_rails:preview[User]
+```
+
+`--preview` at install time runs the initial pass in dry-run mode and writes no model
+files.
+
+### Persisting a custom order
+
+Three ways, all ending at the same `.annotate_rails.yml`:
+
+1. Copy the YAML block printed by `AnnotateRails.preview` into the file.
+2. Use the config object:
+
+   ```ruby
+   AnnotateRails.config.section_order = [...]
+   AnnotateRails.config.save
+   ```
+
+3. Use the organize shortcut:
+
+   ```ruby
+   AnnotateRails.organize.section_order = [...]
+   AnnotateRails.organize.save
+   ```
+
+`save` validates that all 14 sections appear exactly once, preserves the rest of
+`.annotate_rails.yml` and comments outside the `section_order` block, and backs up the
+previous config under `.annotate_rails/backups/config/`. It does not apply the order;
+run `rails annotate_rails:organize` or `db:migrate`.
 
 ## Backups, dry run, and check
 

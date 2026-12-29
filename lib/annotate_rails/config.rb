@@ -1,7 +1,10 @@
 # frozen_string_literal: true
 
+require "fileutils"
 require "yaml"
+require_relative "backup"
 require_relative "sections"
+require_relative "source_file"
 
 module AnnotateRails
   class ConfigError < StandardError; end
@@ -108,7 +111,144 @@ module AnnotateRails
       organize.fetch("section_order").map(&:to_sym)
     end
 
+    def section_order=(value)
+      keys = Array(value).map(&:to_sym)
+      unknown = keys - Sections::ORDER
+      unless unknown.empty?
+        raise ConfigError, "Unknown sections: #{unknown.join(", ")}"
+      end
+
+      duplicates = keys.tally.select { |_key, count| count > 1 }.keys
+      unless duplicates.empty?
+        raise ConfigError, "Duplicate sections: #{duplicates.join(", ")}"
+      end
+
+      data["organize"]["section_order"] = keys.map(&:to_s)
+    end
+
+    def effective_section_order
+      section_order + (Sections::ORDER - section_order)
+    end
+
+    # Writes the current section_order back to the config file, preserving
+    # everything outside the section_order block. The previous config is
+    # backed up first.
+    def save(path = @path)
+      validate_section_order!
+      existing = File.file?(path)
+      content = existing ? update_existing_config(File.read(path)) : new_config_content
+      backup_config(path) if existing
+      SourceFile.write_atomic(path, content)
+      path
+    end
+
     private
+
+    def validate_section_order!
+      keys = section_order
+      unknown = keys - Sections::ORDER
+      unless unknown.empty?
+        raise ConfigError, "Unknown sections: #{unknown.join(", ")}"
+      end
+
+      duplicates = keys.tally.select { |_key, count| count > 1 }.keys
+      unless duplicates.empty?
+        raise ConfigError, "Duplicate sections: #{duplicates.join(", ")}"
+      end
+
+      missing = Sections::ORDER - keys
+      unless missing.empty?
+        raise ConfigError, "section_order is missing: #{missing.join(", ")}"
+      end
+    end
+
+    def new_config_content
+      [
+        "# annotate_rails configuration\n",
+        "organize:\n",
+        *section_order_block("  ")
+      ].join
+    end
+
+    def section_order_block(indent)
+      [
+        "#{indent}section_order:\n",
+        *section_order.map { |key| "#{indent}  - #{key}\n" }
+      ]
+    end
+
+    def update_existing_config(source)
+      lines = source.lines
+      organize_index = lines.index { |line| line.match?(/\Aorganize:\s*(?:#.*)?\n?\z/) }
+
+      unless organize_index
+        lines << "\n" unless lines.empty? || lines.last.strip.empty?
+        lines << "organize:\n"
+        lines.concat(section_order_block("  "))
+        return lines.join
+      end
+
+      child_indent = detect_child_indent(lines, organize_index)
+      block = section_order_block(child_indent)
+      section_index = find_section_order_index(lines, organize_index, child_indent)
+
+      if section_index
+        end_index = section_index + 1
+        while end_index < lines.length
+          line = lines[end_index]
+          break if line.match?(/\A\S/)
+          break if line.match?(/\A#{Regexp.escape(child_indent)}\S/)
+
+          end_index += 1
+        end
+        lines[section_index...end_index] = block
+      else
+        insert_at = organize_index + 1
+        insert_at += 1 while insert_at < lines.length && !lines[insert_at].match?(/\A\S/)
+        lines.insert(insert_at, *block)
+      end
+
+      lines.join
+    end
+
+    def detect_child_indent(lines, organize_index)
+      index = organize_index + 1
+      while index < lines.length
+        line = lines[index]
+        break if line.match?(/\A\S/)
+
+        indent = line[/\A( *)/, 1]
+        return indent unless line.strip.empty? || line.lstrip.start_with?("#")
+        return indent unless indent.empty?
+
+        index += 1
+      end
+
+      "  "
+    end
+
+    def find_section_order_index(lines, organize_index, child_indent)
+      index = organize_index + 1
+      pattern = /\A#{Regexp.escape(child_indent)}section_order:\s*(?:#.*)?\n?\z/
+
+      while index < lines.length
+        line = lines[index]
+        break if line.match?(/\A\S/)
+        return index if line.match?(pattern)
+
+        index += 1
+      end
+
+      nil
+    end
+
+    def backup_config(path)
+      Backup.new(
+        root: File.dirname(path),
+        dir: ".annotate_rails/backups/config",
+        limit: 10
+      ).save(path, File.read(path), name: "annotate_rails.yml")
+    end
 
     def read_file
       return {} unless File.file?(path)
@@ -153,12 +293,29 @@ module AnnotateRails
     end
 
     def deep_merge(base, override)
-      base.merge(override) do |_key, base_value, override_value|
-        if base_value.is_a?(Hash) && override_value.is_a?(Hash)
-          deep_merge(base_value, override_value)
+      result = deep_dup(base)
+
+      override.each do |key, value|
+        result[key] = if result[key].is_a?(Hash) && value.is_a?(Hash)
+          deep_merge(result[key], value)
         else
-          override_value
+          deep_dup(value)
         end
+      end
+
+      result
+    end
+
+    def deep_dup(value)
+      case value
+      when Hash
+        value.each_with_object({}) do |(key, nested), result|
+          result[key] = deep_dup(nested)
+        end
+      when Array
+        value.map { |nested| deep_dup(nested) }
+      else
+        value
       end
     end
   end

@@ -13,6 +13,11 @@
 - Default-off `view_components` module: ViewComponent class summary with slots, params,
   template, collection parameter, and previews. Optional Herb-powered static ERB call
   sites, with a guard that bypasses and reminds when Herb is unavailable.
+- Console preview (`AnnotateRails.preview`, `preview_all`, `sections`) and
+  `rails annotate_rails:preview[Model]` with `SECTION_ORDER`.
+- Custom `section_order` persistence via manual YAML, `AnnotateRails.config.save`, or
+  `AnnotateRails.organize.save`, with config backup and comment preservation.
+- `rails g annotate_rails:install --preview` runs the initial pass without writing.
 - Backups, restore, dry-run, and check mode.
 - Install generator, migration hook, and model/controller/scaffold generator hooks.
 - Depends on annotaterb; no source copy and no namespace conflict.

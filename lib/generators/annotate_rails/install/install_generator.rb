@@ -16,6 +16,7 @@ module AnnotateRails
       class_option :skip_organize, type: :boolean, default: false
       class_option :view_components, type: :boolean, default: false, desc: "Enable the default-off view_components module"
       class_option :controller_annotations, type: :string, default: "inline", desc: "inline, summary, or both"
+      class_option :preview, type: :boolean, default: false, desc: "Preview organization on existing models without writing"
       class_option :skip_initial_run, type: :boolean, default: false
 
       def create_config
@@ -69,9 +70,23 @@ module AnnotateRails
       def run_initial_pass
         return if options[:skip_initial_run]
 
+        if options[:preview]
+          AnnotateRails::Runner.new(root: destination_root, dry_run: true).run_all
+          say_status :annotate_rails,
+            "Preview only; no model files were written. Run `rails annotate_rails:organize` to apply.",
+            :yellow
+          return
+        end
+
         AnnotateRails::Runner.new(root: destination_root).run_all
       rescue StandardError => e
         say_status :warning, "initial annotate_rails run failed: #{e.message}", :yellow
+      end
+
+      def print_preview_hint
+        say "Preview a model: rails annotate_rails:preview[User]"
+        say "In rails console: AnnotateRails.preview(User)"
+        say "Custom order:     AnnotateRails.preview(User, section_order: [...])"
       end
 
       private

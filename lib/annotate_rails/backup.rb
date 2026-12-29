@@ -14,8 +14,8 @@ module AnnotateRails
       @limit = limit
     end
 
-    def save(path, content)
-      relative = relative_path(path)
+    def save(path, content, name: nil)
+      relative = name || relative_path(path)
       timestamp = Time.now.utc.strftime("%Y%m%dT%H%M%S%6NZ")
       destination = File.join(dir, timestamp, relative)
 
