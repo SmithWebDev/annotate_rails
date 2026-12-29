@@ -18,6 +18,12 @@
   The runtime callback inspector and callback summary block.
   Copyright (c) sloppybook, MIT.
 
+- **ViewComponent** — https://github.com/ViewComponent/view_component
+  Optional integration (MIT). Component discovery, slots, sidecar templates, previews.
+
+- **Herb** — https://github.com/marcoroth/herb
+  Optional integration (MIT). HTML-aware ERB parsing for static component call sites.
+
 Portions of the callback inspector and callback annotator are adapted from
 `annotate_callbacks`. The model section template is adapted from `model_probe`. The
 controller route comment format is adapted from `annotate_controllers`. Each

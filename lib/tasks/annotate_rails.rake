@@ -10,7 +10,7 @@ namespace :annotate_rails do
     runner.call.run_all
   end
 
-  %i[models routes controllers callbacks organize].each do |name|
+  %i[models routes controllers callbacks view_components organize].each do |name|
     desc "Run the annotate_rails #{name} module"
     task name => :environment do
       runner.call.run(name)

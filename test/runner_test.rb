@@ -98,12 +98,56 @@ class RunnerTest < Minitest::Test
           routes: false
           controllers: false
           callbacks: false
+          view_components: false
           organize: false
       YAML
 
       runner = build_runner(dir)
 
       assert_equal [], runner.run_all
+    end
+  end
+
+  def test_view_components_module_annotates_a_component
+    require "view_component"
+
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, ".annotate_rails.yml"), <<~YAML)
+        modules:
+          models: false
+          routes: false
+          controllers: false
+          callbacks: false
+          view_components: true
+          organize: false
+        view_components:
+          call_sites: false
+      YAML
+
+      component_path = File.join(dir, "app/components/zz_module_button_component.rb")
+      FileUtils.mkdir_p(File.dirname(component_path))
+      File.write(component_path, <<~RUBY)
+        class ZzModuleButtonComponent < ViewComponent::Base
+          def initialize(label:)
+            @label = label
+          end
+
+          def call
+          end
+        end
+      RUBY
+      load component_path
+
+      runner = build_runner(dir)
+      first = runner.run(:view_components)
+      second = runner.run(:view_components)
+
+      assert_equal :annotated, first.status
+      assert_includes File.read(component_path), "# == Component Information"
+      assert_includes File.read(component_path), "label:"
+      assert_equal :unchanged, second.status
+    ensure
+      Object.send(:remove_const, :ZzModuleButtonComponent) if defined?(ZzModuleButtonComponent)
     end
   end
 end

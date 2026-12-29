@@ -5,6 +5,9 @@ require_relative "controller_annotator"
 require_relative "callback_annotator"
 require_relative "model_metadata"
 require_relative "model_organizer"
+require_relative "view_component_inspector"
+require_relative "view_component_annotator"
+require_relative "view_component_call_sites"
 require_relative "source_file"
 
 module AnnotateRails
@@ -102,6 +105,56 @@ module AnnotateRails
         elsif results[:would_change].any?
           :would_change
         elsif results[:annotated].empty? && results[:removed].empty?
+          :unchanged
+        else
+          :annotated
+        end
+
+        result(status, messages)
+      rescue StandardError => e
+        result(:error, [e.message])
+      end
+    end
+
+    class ViewComponents < Base
+      NAME = :view_components
+
+      def run
+        unless defined?(::ViewComponent::Base)
+          return result(:skipped, ["ViewComponent is not installed; view_components module skipped"])
+        end
+
+        components = AnnotateRails::ViewComponentInspector.components(
+          root: runner.root,
+          skip: runner.config.view_component_skip
+        )
+        return result(:unchanged, ["no view components found"]) if components.empty?
+
+        call_site_result = if runner.config.view_component_call_sites?
+          AnnotateRails::ViewComponentCallSites.new(
+            root: runner.root,
+            known_components: components.map(&:name)
+          ).scan
+        end
+
+        annotator = AnnotateRails::ViewComponentAnnotator.new(
+          root: runner.root,
+          dry_run: runner.dry_run?
+        )
+        results = annotator.annotate_all(
+          components: components,
+          call_sites: call_site_result&.available ? call_site_result.sites : nil,
+          max_call_sites: runner.config.max_view_component_call_sites
+        )
+
+        messages = results.map { |item| "#{item.status}: #{item.path}" }
+        messages << call_site_result.message if call_site_result && !call_site_result.available
+
+        status = if results.any? { |item| item.status == :error }
+          :error
+        elsif results.any? { |item| item.status == :would_change }
+          :would_change
+        elsif results.all? { |item| item.status == :unchanged }
           :unchanged
         else
           :annotated

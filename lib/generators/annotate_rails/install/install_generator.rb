@@ -14,6 +14,7 @@ module AnnotateRails
       class_option :skip_controllers, type: :boolean, default: false
       class_option :skip_callbacks, type: :boolean, default: false
       class_option :skip_organize, type: :boolean, default: false
+      class_option :view_components, type: :boolean, default: false, desc: "Enable the default-off view_components module"
       class_option :controller_annotations, type: :string, default: "inline", desc: "inline, summary, or both"
       class_option :skip_initial_run, type: :boolean, default: false
 
@@ -79,13 +80,20 @@ module AnnotateRails
         @enabled_modules ||= if options[:only]
           options[:only].split(",").map(&:strip).reject(&:empty?)
         else
-          AnnotateRails::Config::MODULE_NAMES.reject { |name| options[:"skip_#{name}"] }
+          modules = AnnotateRails::Config::DEFAULT_ON_MODULES.reject { |name| options[:"skip_#{name}"] }
+          modules << "view_components" if options[:view_components]
+          modules
         end
       end
 
       def config_contents
         modules = AnnotateRails::Config::MODULE_NAMES.map do |name|
-          "  #{name}: #{enabled_modules.include?(name)}"
+          comment = if name == "view_components"
+            "   # default off; enable with --view-components or set true"
+          else
+            ""
+          end
+          "  #{name}: #{enabled_modules.include?(name)}#{comment}"
         end.join("\n")
 
         <<~YAML
@@ -94,6 +102,12 @@ module AnnotateRails
           #{modules}
 
           controller_annotations: #{options[:controller_annotations]}
+
+          view_components:
+            # call_sites requires the optional herb gem; without it the section is skipped
+            call_sites: true
+            max_call_sites: 20
+            skip: []
 
           organize:
             # true = full reorganization; false = insert-only (no code motion)

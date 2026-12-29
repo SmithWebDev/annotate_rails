@@ -1,8 +1,8 @@
 # annotate_rails
 
-Annotate and organize Rails models, routes, controllers, and callbacks.
+Annotate and organize Rails models, routes, controllers, callbacks, and view components.
 
-`annotate_rails` combines four annotation surfaces and one structural organizer behind
+`annotate_rails` combines five annotation surfaces and one structural organizer behind
 a single install. It depends on [`annotaterb`](https://github.com/drwl/annotaterb) for
 model, route, fixture, test, factory, and serializer annotations, so there is only one
 `AnnotateRb` copy in the bundle and no namespace conflict.
@@ -15,6 +15,7 @@ model, route, fixture, test, factory, and serializer annotations, so there is on
 | `routes` | Full route map in `config/routes.rb` | on |
 | `controllers` | Route comments above controller actions | on, `inline` |
 | `callbacks` | Effective callback summary block above each model | on |
+| `view_components` | ViewComponent class summary, optional ERB call sites | **off** |
 | `organize` | Model body grouped under the 14 model_probe sections | on |
 
 Each module can be disabled or run alone:
@@ -25,6 +26,7 @@ rails annotate_rails:models
 rails annotate_rails:routes
 rails annotate_rails:controllers
 rails annotate_rails:callbacks
+rails annotate_rails:view_components
 rails annotate_rails:organize
 ```
 
@@ -56,6 +58,8 @@ Options:
 rails g annotate_rails:install --only=models,controllers
 rails g annotate_rails:install --skip-callbacks --skip-organize
 rails g annotate_rails:install --controller-annotations=summary
+rails g annotate_rails:install --view-components
+rails g annotate_rails:install --only=view_components
 rails g annotate_rails:install --skip-initial-run
 ```
 
@@ -111,6 +115,69 @@ Summary output:
 
 The generator also removes Rails scaffold-style route comments (`# GET /notes or
 /notes.json`) when it writes its own, so the two do not stack.
+
+## View components (default off)
+
+The `view_components` module annotates ViewComponent classes. It is off by default
+because not every app uses ViewComponent.
+
+```yaml
+modules:
+  view_components: true
+
+view_components:
+  call_sites: true   # requires herb; bypassed when unavailable
+  max_call_sites: 20
+  skip: []            # class names to skip
+```
+
+Enable it at install time with `--view-components` or `--only=view_components`.
+
+```ruby
+# == Component Information
+#
+# Component:  ButtonComponent
+# Parent:     ViewComponent::Base
+# Template:   app/components/button_component.html.erb
+# Collection: :button
+#
+# Slots:
+#   renders_many :actions
+#   renders_one  :icon
+#
+# Params:
+#   label:
+#   variant: :primary
+#
+# Previews:
+#   test/components/previews/button_component_preview.rb (default, with_icon)
+#
+# Call sites:
+#   app/views/pages/home.html.erb:3
+#
+# == End Component Information
+```
+
+The module reads `ViewComponent::Base.descendants`, `registered_slots`, `sidecar_files`,
+the `initialize` parameter list (with Prism for defaults), `with_collection_parameter`,
+and `ViewComponent::Preview.all`.
+
+### Herb guard
+
+`call_sites: true` tries to load `herb`. If Herb is available, ERB/Herb templates under
+`app/views` and `app/components` are scanned for static calls such as
+`render ButtonComponent.new(...)` and `render ButtonComponent.with_collection(...)`.
+
+If Herb is not available, the class summary is still written, the Call sites section is
+omitted, and the module prints a reminder to add `gem "herb"` (Ruby >= 3.3) or set
+`view_components.call_sites: false`. Disabling call sites also disables the reminder.
+
+Limits:
+
+- ViewComponent only.
+- ERB/Herb templates only. Slim, Haml, and Phlex call sites are not indexed.
+- Static render targets only. `render @component` and `render component` are skipped.
+- No template files are modified; only the component class gets the summary block.
 
 ## Model organization
 
@@ -264,6 +331,9 @@ A copied source tree would duplicate `AnnotateRb` and collide with `annotaterb`.
 dependency is deliberate.
 
 ## Development
+
+Development requires Ruby 3.3+ because the test suite includes Herb. The published gem
+still runs on Ruby 3.2; only call-site indexing needs 3.3+.
 
 ```bash
 bundle install

@@ -61,4 +61,45 @@ class ConfigTest < Minitest::Test
       assert_match(/views/, error.message)
     end
   end
+
+  def test_view_components_is_default_off
+    config = AnnotateRails::Config.new(File.join(Dir.mktmpdir, "missing.yml"))
+
+    refute config.enabled?(:view_components)
+    assert config.view_component_call_sites?
+    assert_equal 20, config.max_view_component_call_sites
+    assert_equal [], config.view_component_skip
+  end
+
+  def test_view_components_overrides
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, ".annotate_rails.yml")
+      File.write(path, <<~YAML)
+        modules:
+          view_components: true
+        view_components:
+          call_sites: false
+          max_call_sites: 5
+          skip:
+            - ApplicationComponent
+      YAML
+
+      config = AnnotateRails::Config.new(path)
+
+      assert config.enabled?(:view_components)
+      refute config.view_component_call_sites?
+      assert_equal 5, config.max_view_component_call_sites
+      assert_equal ["ApplicationComponent"], config.view_component_skip
+    end
+  end
+
+  def test_rejects_invalid_view_component_settings
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, ".annotate_rails.yml")
+      File.write(path, "view_components:\n  call_sites: sometimes\n")
+
+      error = assert_raises(AnnotateRails::ConfigError) { AnnotateRails::Config.new(path) }
+      assert_match(/call_sites/, error.message)
+    end
+  end
 end

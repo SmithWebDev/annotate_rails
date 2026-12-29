@@ -8,12 +8,13 @@ require_relative "modules"
 
 module AnnotateRails
   class Runner
-    MODULE_ORDER = %i[models routes controllers callbacks organize].freeze
+    MODULE_ORDER = %i[models routes controllers callbacks view_components organize].freeze
     MODULE_CLASSES = {
       models: Modules::Models,
       routes: Modules::Routes,
       controllers: Modules::Controllers,
       callbacks: Modules::Callbacks,
+      view_components: Modules::ViewComponents,
       organize: Modules::Organize
     }.freeze
 

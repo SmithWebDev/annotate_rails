@@ -7,8 +7,10 @@ module AnnotateRails
   class ConfigError < StandardError; end
 
   class Config
-    MODULE_NAMES = %w[models routes controllers callbacks organize].freeze
+    MODULE_NAMES = %w[models routes controllers callbacks view_components organize].freeze
+    DEFAULT_ON_MODULES = %w[models routes controllers callbacks organize].freeze
     CONTROLLER_MODES = %w[inline summary both].freeze
+    VIEW_COMPONENT_PROVIDERS = %w[view_component].freeze
 
     DEFAULTS = {
       "modules" => {
@@ -16,9 +18,16 @@ module AnnotateRails
         "routes" => true,
         "controllers" => true,
         "callbacks" => true,
+        "view_components" => false,
         "organize" => true
       },
       "controller_annotations" => "inline",
+      "view_components" => {
+        "provider" => "view_component",
+        "call_sites" => true,
+        "max_call_sites" => 20,
+        "skip" => []
+      },
       "organize" => {
         "reorder_existing" => true,
         "preserve_order_sensitive" => true,
@@ -53,6 +62,22 @@ module AnnotateRails
 
     def controller_annotations
       data.fetch("controller_annotations")
+    end
+
+    def view_components
+      data.fetch("view_components")
+    end
+
+    def view_component_call_sites?
+      !!view_components["call_sites"]
+    end
+
+    def max_view_component_call_sites
+      Integer(view_components["max_call_sites"])
+    end
+
+    def view_component_skip
+      Array(view_components["skip"]).map(&:to_s)
     end
 
     def organize
@@ -111,6 +136,19 @@ module AnnotateRails
 
       unless backup_limit.positive?
         raise ConfigError, "organize.backup_limit must be positive in #{path}"
+      end
+
+      unless VIEW_COMPONENT_PROVIDERS.include?(view_components["provider"])
+        raise ConfigError,
+          "view_components.provider must be one of #{VIEW_COMPONENT_PROVIDERS.join(", ")} in #{path}"
+      end
+
+      unless [true, false].include?(view_components["call_sites"])
+        raise ConfigError, "view_components.call_sites must be true or false in #{path}"
+      end
+
+      unless max_view_component_call_sites.positive?
+        raise ConfigError, "view_components.max_call_sites must be positive in #{path}"
       end
     end
 
