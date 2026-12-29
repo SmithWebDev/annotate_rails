@@ -185,7 +185,31 @@ organize:
   preserve_order_sensitive: false
 ```
 
-`reorder_existing: false` disables reorganization entirely; the file is left as-is.
+### Insert-only mode
+
+Set `reorder_existing: false` to keep every existing statement exactly where it is.
+The organizer only adds section headers for sections that contain code, plus missing
+generated associations and validations. It never moves, deletes, or reorders a
+statement.
+
+```yaml
+organize:
+  reorder_existing: false
+```
+
+```ruby
+class User < ApplicationRecord
+  # validations ..............................................................
+  validates :name, presence: true
+
+  # associations .............................................................
+  belongs_to :account
+end
+```
+
+Because code does not move, headers follow the current source order rather than the
+canonical order, and empty sections are omitted. The mode is reversible by removing
+the generated lines. Use `modules.organize: false` to disable the organizer entirely.
 
 ## Backups, dry run, and check
 

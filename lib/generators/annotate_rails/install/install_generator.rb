@@ -96,6 +96,7 @@ module AnnotateRails
           controller_annotations: #{options[:controller_annotations]}
 
           organize:
+            # true = full reorganization; false = insert-only (no code motion)
             reorder_existing: true
             preserve_order_sensitive: true
             backup: true

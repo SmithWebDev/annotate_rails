@@ -45,7 +45,10 @@ module AnnotateRails
       if body && !body.is_a?(Prism::StatementsNode)
         return skipped(source, "class body is not a simple statement list")
       end
-      return skipped(source, "reorder_existing is false; organization skipped") unless reorder_existing
+
+      if !reorder_existing && body.is_a?(Prism::StatementsNode) && body.body.any?
+        return organize_insert_only(source, class_node, source.lines)
+      end
 
       source_lines = source.lines
       class_line_index = class_node.location.start_line - 1
@@ -182,6 +185,213 @@ module AnnotateRails
         source: new_source,
         warnings: []
       )
+    end
+
+    def organize_insert_only(source, class_node, source_lines)
+      class_line_index = class_node.location.start_line - 1
+      end_line_index = class_node.end_keyword_loc.start_line - 1
+      body_first_index = class_line_index + 1
+      body_end_index = end_line_index
+
+      body_lines = source_lines[body_first_index...body_end_index] || []
+      cleaned_body_lines = body_lines.reject { |line| Sections.key_for_header(line) }
+      cleaned_source = (
+        source_lines[0...body_first_index] +
+        cleaned_body_lines +
+        source_lines[body_end_index..]
+      ).join
+
+      parsed = Prism.parse(cleaned_source)
+      cleaned_class = find_class(parsed.value)
+      return skipped(source, "target class not found") unless cleaned_class
+
+      body = cleaned_class.body
+      return skipped(source, "class body is not a simple statement list") unless body.is_a?(Prism::StatementsNode)
+
+      cleaned_class_line_index = cleaned_class.location.start_line - 1
+      cleaned_end_line_index = cleaned_class.end_keyword_loc.start_line - 1
+      cleaned_body_first_index = cleaned_class_line_index + 1
+      cleaned_body_end_index = cleaned_end_line_index
+
+      class_line = cleaned_source.lines[cleaned_class_line_index]
+      class_indent = class_line[/\A[ \t]*/]
+      body_indent = detect_body_indent(
+        cleaned_source.lines,
+        cleaned_body_first_index,
+        cleaned_body_end_index,
+        class_indent
+      )
+
+      entries = []
+      preamble = ""
+      visibility = :public
+      pending_sig = nil
+      first_statement = true
+      cursor_line = cleaned_body_first_index + 1
+
+      body.body.each do |statement|
+        gap = cleaned_source.lines[(cursor_line - 1)...(statement.location.start_line - 1)] || []
+        leading = normalize_leading(filter_headers(gap))
+        blank_before = gap.any? { |line| line.strip.empty? }
+
+        if first_statement
+          preamble = blank_before ? leading : ""
+          first_statement = false
+          leading = "" if blank_before
+        end
+
+        if visibility_call?(statement)
+          visibility = statement.name
+          entries << Entry.new(
+            section: visibility_section(visibility),
+            text: cleaned_source.lines[(statement.location.start_line - 1)...statement.location.end_line].join,
+            leading: leading,
+            blank_before: blank_before,
+            line: statement.location.start_line,
+            node: statement
+          )
+          cursor_line = statement.location.end_line + 1
+          next
+        end
+
+        if sig_call?(statement)
+          pending_sig = {
+            text: cleaned_source.lines[(statement.location.start_line - 1)...statement.location.end_line].join,
+            leading: leading,
+            blank_before: blank_before,
+            line: statement.location.start_line,
+            node: statement
+          }
+          cursor_line = statement.location.end_line + 1
+          next
+        end
+
+        text = cleaned_source.lines[(statement.location.start_line - 1)...statement.location.end_line].join
+
+        if pending_sig
+          text = pending_sig[:text] + text
+          leading = merge_leading(pending_sig[:leading], leading)
+          blank_before = pending_sig[:blank_before]
+          pending_sig = nil
+        end
+
+        entries << Entry.new(
+          section: classify(statement, visibility),
+          text: text,
+          leading: leading,
+          blank_before: blank_before,
+          line: statement.location.start_line,
+          node: statement
+        )
+
+        cursor_line = statement.location.end_line + 1
+      end
+
+      if pending_sig
+        entries << Entry.new(
+          section: :additional_config,
+          text: pending_sig[:text],
+          leading: pending_sig[:leading],
+          blank_before: pending_sig[:blank_before],
+          line: pending_sig[:line],
+          node: pending_sig[:node]
+        )
+      end
+
+      trailing_gap = cleaned_source.lines[(cursor_line - 1)...cleaned_body_end_index] || []
+      trailing = normalize_leading(filter_headers(trailing_gap))
+
+      body_output = build_insert_only_body(entries, preamble, trailing, body_indent)
+      new_source = (
+        source_lines[0...body_first_index] +
+        body_output.lines +
+        source_lines[body_end_index..]
+      ).join
+      new_source += "\n" unless new_source.end_with?("\n")
+
+      Result.new(
+        status: new_source == source ? :unchanged : :organized,
+        source: new_source,
+        warnings: []
+      )
+    rescue StandardError => e
+      Result.new(status: :skipped, source: source, warnings: ["insert-only organization failed: #{e.message}"])
+    end
+
+    def build_insert_only_body(entries, preamble, trailing, indent)
+      entries_by_section = entries.group_by(&:section)
+      generated = {
+        associations: generated_associations(entries_by_section[:associations] || [], indent),
+        validations: generated_validations(entries_by_section[:validations] || [], indent)
+      }
+
+      first_index = {}
+      last_index = {}
+      entries.each_with_index do |entry, index|
+        first_index[entry.section] ||= index
+        last_index[entry.section] = index
+      end
+
+      order = section_order + (Sections::ORDER - section_order)
+      generated_only = order.select do |section|
+        generated[section]&.any? && (entries_by_section[section].nil? || entries_by_section[section].empty?)
+      end
+
+      generated_before = Hash.new { |hash, key| hash[key] = [] }
+      generated_at_end = []
+      generated_only.each do |section|
+        later_section = order[(order.index(section) + 1)..].to_a.find do |candidate|
+          first_index.key?(candidate)
+        end
+
+        if later_section
+          generated_before[first_index[later_section]] << section
+        else
+          generated_at_end << section
+        end
+      end
+
+      out = []
+      out.concat(preamble.lines) unless preamble.empty?
+
+      entries.each_with_index do |entry, index|
+        generated_before[index].each do |section|
+          append_generated_section(out, section, generated[section], indent)
+        end
+
+        if first_index[entry.section] == index
+          ensure_blank(out)
+          out << "#{indent}# #{Sections::LABELS.fetch(entry.section)}\n"
+        elsif entry.blank_before
+          ensure_blank(out)
+        end
+
+        out.concat(entry.leading.lines) unless entry.leading.empty?
+        out.concat(entry.text.lines)
+
+        next unless last_index[entry.section] == index
+
+        generated[entry.section]&.each { |line| out << line }
+      end
+
+      generated_at_end.each do |section|
+        append_generated_section(out, section, generated[section], indent)
+      end
+
+      unless trailing.empty?
+        ensure_blank(out)
+        out.concat(trailing.lines)
+      end
+
+      out.pop while out.any? && out.last.strip.empty?
+      out.join
+    end
+
+    def append_generated_section(out, section, lines, indent)
+      ensure_blank(out)
+      out << "#{indent}# #{Sections::LABELS.fetch(section)}\n"
+      out.concat(lines)
+      out << "\n" unless lines.last&.strip&.empty?
     end
 
     def detect_body_indent(source_lines, body_first_index, body_end_index, class_indent)

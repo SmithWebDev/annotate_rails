@@ -222,10 +222,115 @@ class ModelOrganizerTest < Minitest::Test
     assert_includes organized, "end\n"
   end
 
-  def test_reorder_existing_false_skips_organization
-    result = organize("class User < ApplicationRecord\nend\n", reorder_existing: false)
+  def test_insert_only_preserves_statement_order
+    source = <<~RUBY
+      class User < ApplicationRecord
+        validates :name, presence: true
+        belongs_to :account
+        scope :active, -> { where(active: true) }
+      end
+    RUBY
 
-    assert_equal :skipped, result.status
-    assert result.warnings.any? { |warning| warning.include?("reorder_existing") }
+    result = organize(source, reorder_existing: false)
+    organized = result.source
+
+    assert_equal :organized, result.status
+    assert organized.index("validates :name") < organized.index("belongs_to :account")
+    assert organized.index("belongs_to :account") < organized.index("scope :active")
+    assert organized.index("# validations") < organized.index("validates :name")
+    assert organized.index("# associations") < organized.index("belongs_to :account")
+    assert organized.index("# scopes") < organized.index("scope :active")
+    refute_includes organized, "# callbacks"
+    refute_includes organized, "# constants"
+  end
+
+  def test_insert_only_is_idempotent
+    source = <<~RUBY
+      class User < ApplicationRecord
+        validates :name, presence: true
+        belongs_to :account
+      end
+    RUBY
+
+    first = organize(source, reorder_existing: false)
+    second = organize(first.source, reorder_existing: false)
+
+    assert_equal :organized, first.status
+    assert_equal :unchanged, second.status
+    assert_equal first.source, second.source
+  end
+
+  def test_insert_only_adds_generated_sections_before_later_code
+    source = <<~RUBY
+      class User < ApplicationRecord
+        scope :active, -> { where(active: true) }
+      end
+    RUBY
+
+    organized = organize(
+      source,
+      reorder_existing: false,
+      associations: ["belongs_to :account"],
+      validations: ["validates :name, presence: true"]
+    ).source
+
+    assert organized.index("# associations") < organized.index("belongs_to :account")
+    assert organized.index("belongs_to :account") < organized.index("# validations")
+    assert organized.index("# validations") < organized.index("validates :name")
+    assert organized.index("validates :name") < organized.index("# scopes")
+    assert organized.index("# scopes") < organized.index("scope :active")
+  end
+
+  def test_insert_only_keeps_visibility_keyword_in_place
+    source = <<~RUBY
+      class User < ApplicationRecord
+        def visible
+        end
+
+        private
+
+        def secret
+        end
+      end
+    RUBY
+
+    organized = organize(source, reorder_existing: false).source
+
+    assert organized.index("# public instance methods") < organized.index("def visible")
+    assert organized.index("# private instance methods") < organized.index("private")
+    assert organized.index("private") < organized.index("def secret")
+  end
+
+  def test_insert_only_dedupes_generated_lines
+    source = <<~RUBY
+      class User < ApplicationRecord
+        belongs_to :account
+        validates :name, presence: true
+      end
+    RUBY
+
+    organized = organize(
+      source,
+      reorder_existing: false,
+      associations: ["belongs_to :account"],
+      validations: ["validates :name, presence: true"]
+    ).source
+
+    assert_equal 1, organized.scan("belongs_to :account").length
+    assert_equal 1, organized.scan("validates :name, presence: true").length
+  end
+
+  def test_insert_only_on_empty_model_uses_full_template
+    result = organize(
+      "class User < ApplicationRecord\nend\n",
+      reorder_existing: false,
+      associations: ["belongs_to :account"]
+    )
+
+    assert_equal :organized, result.status
+    AnnotateRails::Sections::ORDER.each do |section|
+      assert_includes result.source, "# #{AnnotateRails::Sections::LABELS.fetch(section)}"
+    end
+    assert_includes result.source, "belongs_to :account"
   end
 end
