@@ -92,6 +92,12 @@ module AnnotateRails
           AnnotateRails.print_fixture(self, **options)
         end
       end
+
+      unless base.respond_to?(:preview)
+        base.define_singleton_method(:preview) do |**options|
+          AnnotateRails.preview(self, **options)
+        end
+      end
     end
   end
 

@@ -74,6 +74,7 @@ class ProbeTest < Minitest::Test
 
     assert ProbeUser.respond_to?(:probe)
     assert ProbeUser.respond_to?(:print_fixture)
+    assert ProbeUser.respond_to?(:preview)
 
     probe_out = StringIO.new
     result = ProbeUser.probe(out: probe_out)
@@ -83,5 +84,28 @@ class ProbeTest < Minitest::Test
     fixture_out = StringIO.new
     assert_nil ProbeUser.print_fixture(out: fixture_out)
     assert_includes fixture_out.string, "probe_user_fixture:"
+  end
+
+  def test_model_preview_alias
+    AnnotateRails::Console.install!(hirb: nil, out: StringIO.new, root: Dir.pwd)
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "app/models/zz_alias_preview_model.rb")
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, <<~RUBY)
+        class ZzAliasPreviewModel < ActiveRecord::Base
+          self.table_name = "probe_users"
+        end
+      RUBY
+      load path
+
+      out = StringIO.new
+      result = ZzAliasPreviewModel.preview(out: out)
+
+      assert_instance_of AnnotateRails::ModelOrganizer::Result, result
+      assert_includes out.string, "# annotate_rails preview for ZzAliasPreviewModel"
+    ensure
+      Object.send(:remove_const, :ZzAliasPreviewModel) if defined?(ZzAliasPreviewModel)
+    end
   end
 end
