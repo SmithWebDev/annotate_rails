@@ -294,6 +294,11 @@ AnnotateRails.probe(User)
 AnnotateRails.print_fixture(User)
 ```
 
+In the console, `User.probe` and `User.print_fixture` are installed as model-level
+aliases. They are defined only when the method is not already present, so model_probe's
+own methods win if both gems are installed. The namespaced forms remain available
+everywhere, including `rails runner`.
+
 From the shell:
 
 ```bash

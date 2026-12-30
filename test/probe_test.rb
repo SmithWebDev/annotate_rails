@@ -68,4 +68,20 @@ class ProbeTest < Minitest::Test
     assert_nil result
     assert_includes out.string, "probe_user_fixture:"
   end
+
+  def test_model_level_aliases_are_installed
+    AnnotateRails::Console.install!(hirb: nil, out: StringIO.new, root: Dir.pwd)
+
+    assert ProbeUser.respond_to?(:probe)
+    assert ProbeUser.respond_to?(:print_fixture)
+
+    probe_out = StringIO.new
+    result = ProbeUser.probe(out: probe_out)
+    assert_includes probe_out.string, "# annotate_rails probe for ProbeUser"
+    assert_equal probe_out.string.chomp, result
+
+    fixture_out = StringIO.new
+    assert_nil ProbeUser.print_fixture(out: fixture_out)
+    assert_includes fixture_out.string, "probe_user_fixture:"
+  end
 end

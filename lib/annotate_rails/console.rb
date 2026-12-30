@@ -41,6 +41,8 @@ module AnnotateRails
     module_function
 
     def install!(hirb: :auto, out: $stderr, root: nil)
+      install_model_aliases
+
       begin
         config = AnnotateRails.config(root: root)
       rescue ConfigError => e
@@ -69,6 +71,26 @@ module AnnotateRails
         out.puts "Hirb is not installed; add `gem \"hirb\"` or set console.hirb: false."
       rescue StandardError => e
         out.puts "Hirb could not be enabled: #{e.message}"
+      end
+    end
+
+    # Adds User.probe and User.print_fixture in the console. Existing methods,
+    # such as model_probe's, win; only missing methods are defined.
+    def install_model_aliases
+      return unless defined?(::ActiveRecord::Base)
+
+      base = ::ActiveRecord::Base
+
+      unless base.respond_to?(:probe)
+        base.define_singleton_method(:probe) do |**options|
+          AnnotateRails.probe(self, **options)
+        end
+      end
+
+      unless base.respond_to?(:print_fixture)
+        base.define_singleton_method(:print_fixture) do |**options|
+          AnnotateRails.print_fixture(self, **options)
+        end
       end
     end
   end
