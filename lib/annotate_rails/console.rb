@@ -74,7 +74,7 @@ module AnnotateRails
       end
     end
 
-    # Adds User.probe and User.print_fixture in the console. Existing methods,
+    # Adds User.probe, User.fixture, and User.preview in the console. Existing methods,
     # such as model_probe's, win; only missing methods are defined.
     def install_model_aliases
       return unless defined?(::ActiveRecord::Base)
@@ -87,9 +87,9 @@ module AnnotateRails
         end
       end
 
-      unless base.respond_to?(:print_fixture)
-        base.define_singleton_method(:print_fixture) do |**options|
-          AnnotateRails.print_fixture(self, **options)
+      unless base.respond_to?(:fixture)
+        base.define_singleton_method(:fixture) do |**options|
+          AnnotateRails.fixture(self, **options)
         end
       end
 
@@ -220,11 +220,11 @@ module AnnotateRails
       lines.join("\n")
     end
 
-    def print_fixture(model, out: $stdout)
+    def fixture(model, out: $stdout)
       out.puts generate_fixture(model)
       nil
     rescue StandardError => e
-      out.puts "print_fixture failed: #{e.message}"
+      out.puts "fixture failed: #{e.message}"
       nil
     end
 

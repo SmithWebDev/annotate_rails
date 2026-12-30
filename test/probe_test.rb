@@ -60,10 +60,10 @@ class ProbeTest < Minitest::Test
     refute_includes fixture, "updated_at"
   end
 
-  def test_print_fixture_writes_to_the_supplied_output
+  def test_fixture_writes_to_the_supplied_output
     out = StringIO.new
 
-    result = AnnotateRails.print_fixture(ProbeUser, out: out)
+    result = AnnotateRails.fixture(ProbeUser, out: out)
 
     assert_nil result
     assert_includes out.string, "probe_user_fixture:"
@@ -73,8 +73,9 @@ class ProbeTest < Minitest::Test
     AnnotateRails::Console.install!(hirb: nil, out: StringIO.new, root: Dir.pwd)
 
     assert ProbeUser.respond_to?(:probe)
-    assert ProbeUser.respond_to?(:print_fixture)
+    assert ProbeUser.respond_to?(:fixture)
     assert ProbeUser.respond_to?(:preview)
+    refute ProbeUser.respond_to?(:print_fixture)
 
     probe_out = StringIO.new
     result = ProbeUser.probe(out: probe_out)
@@ -82,7 +83,7 @@ class ProbeTest < Minitest::Test
     assert_equal probe_out.string.chomp, result
 
     fixture_out = StringIO.new
-    assert_nil ProbeUser.print_fixture(out: fixture_out)
+    assert_nil ProbeUser.fixture(out: fixture_out)
     assert_includes fixture_out.string, "probe_user_fixture:"
   end
 

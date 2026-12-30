@@ -291,10 +291,10 @@ AnnotateRails.preview(User, insert_only: true)
 AnnotateRails.preview_all
 AnnotateRails.sections
 AnnotateRails.probe(User)
-AnnotateRails.print_fixture(User)
+AnnotateRails.fixture(User)
 ```
 
-In the console, `User.probe`, `User.print_fixture`, and `User.preview` are installed as
+In the console, `User.probe`, `User.fixture`, and `User.preview` are installed as
 model-level aliases. They are defined only when the method is not already present, so
 model_probe's own methods win if both gems are installed. The namespaced forms remain
 available everywhere, including `rails runner`.
@@ -337,7 +337,7 @@ run `rails annotate_rails:organize` or `db:migrate`.
 ### Console probe
 
 `AnnotateRails.probe(User)` prints columns (primary key first), indexes, actual
-associations, and validations. `AnnotateRails.print_fixture(User)` prints a
+associations, and validations. `AnnotateRails.fixture(User)` prints a
 model_probe-style fixture stub. Both are read-only and do not depend on Hirb.
 
 ### Optional Hirb
