@@ -179,6 +179,27 @@ module AnnotateRails
       end
     end
 
+    # Generates the model_probe-style fixture stub without writing anything.
+    def generate_fixture(model)
+      model = resolve_model(model)
+      metadata = ModelMetadata.for(model)
+
+      lines = ["#{model.name.underscore}_fixture:"]
+      metadata.fixture_columns.each do |column|
+        value = column.default.nil? ? column.type : column.default
+        lines << "  #{column.name}: #{value}"
+      end
+      lines.join("\n")
+    end
+
+    def print_fixture(model, out: $stdout)
+      out.puts generate_fixture(model)
+      nil
+    rescue StandardError => e
+      out.puts "print_fixture failed: #{e.message}"
+      nil
+    end
+
     # Prints a model_probe-style summary without writing anything.
     def probe(model, out: $stdout)
       model = resolve_model(model)

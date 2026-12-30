@@ -54,6 +54,12 @@ module AnnotateRails
       columns.select { |column| limit_column?(column) }.sort_by(&:name)
     end
 
+    def fixture_columns
+      columns.reject do |column|
+        primary_key_column?(column) || timestamp_column?(column)
+      end.sort_by(&:name)
+    end
+
     private
 
     def normalize_column(column)

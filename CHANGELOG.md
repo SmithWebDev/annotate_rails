@@ -19,6 +19,7 @@
   `AnnotateRails.organize.save`, with config backup and comment preservation.
 - `rails g annotate_rails:install --preview` runs the initial pass without writing.
 - `AnnotateRails.probe(Model)` prints columns, indexes, associations, and validations.
+- `AnnotateRails.print_fixture(Model)` prints a model_probe-style fixture stub.
 - Optional Hirb console output via `console.hirb: true` and `--hirb`, with a missing-gem
   reminder and a guarded failure path.
 - Backups, restore, dry-run, and check mode.

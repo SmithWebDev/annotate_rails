@@ -48,4 +48,24 @@ class ProbeTest < Minitest::Test
     assert_includes text, "index_probe_users_on_name"
     assert_equal text.chomp, result
   end
+
+  def test_generate_fixture_excludes_primary_key_and_timestamps
+    fixture = AnnotateRails.generate_fixture(ProbeUser)
+
+    assert_includes fixture, "probe_user_fixture:"
+    assert_includes fixture, "  name: string"
+    assert_includes fixture, "  account_id: integer"
+    refute_match(/^\s+id:/, fixture)
+    refute_includes fixture, "created_at"
+    refute_includes fixture, "updated_at"
+  end
+
+  def test_print_fixture_writes_to_the_supplied_output
+    out = StringIO.new
+
+    result = AnnotateRails.print_fixture(ProbeUser, out: out)
+
+    assert_nil result
+    assert_includes out.string, "probe_user_fixture:"
+  end
 end

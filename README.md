@@ -291,6 +291,7 @@ AnnotateRails.preview(User, insert_only: true)
 AnnotateRails.preview_all
 AnnotateRails.sections
 AnnotateRails.probe(User)
+AnnotateRails.print_fixture(User)
 ```
 
 From the shell:
@@ -331,7 +332,8 @@ run `rails annotate_rails:organize` or `db:migrate`.
 ### Console probe
 
 `AnnotateRails.probe(User)` prints columns (primary key first), indexes, actual
-associations, and validations. It is read-only and does not depend on Hirb.
+associations, and validations. `AnnotateRails.print_fixture(User)` prints a
+model_probe-style fixture stub. Both are read-only and do not depend on Hirb.
 
 ### Optional Hirb
 
